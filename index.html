@@ -1,0 +1,121 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+    <meta charset="UTF-8">
+    <title>Minecraft 1:1 - Hand & Animation</title>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap');
+        body { margin: 0; overflow: hidden; background: #000; font-family: 'Press Start 2P', cursive; }
+        #crosshair { position: absolute; top: 50%; left: 50%; width: 20px; height: 20px; transform: translate(-50%, -50%); color: white; font-size: 24px; pointer-events: none; z-index: 100; opacity: 0.8; }
+        #hud { position: absolute; bottom: 20px; left: 50%; transform: translateX(-50%); width: 364px; pointer-events: none; z-index: 100;}
+        #hotbar { display: flex; background: rgba(0,0,0,0.5); border: 4px solid #1a1a1a; padding: 2px; }
+        .slot { width: 40px; height: 40px; border: 2px solid #8b8b8b; margin-right: 2px; display: flex; align-items: center; justify-content: center; background: rgba(139, 139, 139, 0.8); font-size: 20px; }
+        .slot.active { border: 4px solid #ffffff; background: rgba(255,255,255,0.2); }
+    </style>
+</head>
+<body>
+
+<div id="crosshair">+</div>
+<div id="hud">
+    <div id="hotbar">
+        <div class="slot active" id="s1">🌿</div>
+        <div class="slot" id="s2">🪵</div>
+        <div class="slot" id="s3">🪨</div>
+        <div class="slot" id="s4">🗡️</div>
+        <div class="slot" id="s5">⛏️</div>
+    </div>
+</div>
+
+<script type="module">
+    import * as THREE from 'https://cdn.skypack.dev/three@0.136.0';
+    import { PointerLockControls } from 'https://cdn.skypack.dev/three@0.136.0/examples/jsm/controls/PointerLockControls.js';
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x7ec0ff);
+    const camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+    const renderer = new THREE.WebGLRenderer({ antialias: false });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    document.body.appendChild(renderer.domElement);
+
+    const controls = new PointerLockControls(camera, document.body);
+    document.body.addEventListener('click', () => controls.lock());
+
+    // --- DIE HAND ---
+    const handGroup = new THREE.Group();
+    const handGeo = new THREE.BoxGeometry(0.3, 0.3, 0.8);
+    const handMat = new THREE.MeshLambertMaterial({ color: 0xe0ac69 }); // Hautfarbe
+    const hand = new THREE.Mesh(handGeo, handMat);
+    hand.position.set(0.5, -0.4, -0.6);
+    handGroup.add(hand);
+    camera.add(handGroup); // Hand an Kamera heften
+    scene.add(camera);
+
+    let isPunching = false;
+    let punchTimer = 0;
+
+    // --- WELT ---
+    const blocks = [];
+    const light = new THREE.HemisphereLight(0xffffff, 0x444444, 1.2);
+    scene.add(light);
+
+    for(let x = -8; x < 8; x++) {
+        for(let z = -8; z < 8; z++) {
+            const mesh = new THREE.Mesh(new THREE.BoxGeometry(1,1,1), new THREE.MeshLambertMaterial({color: 0x559944}));
+            mesh.position.set(x, 0, z);
+            scene.add(mesh);
+            blocks.push(mesh);
+        }
+    }
+
+    // --- INPUT ---
+    window.addEventListener('mousedown', (e) => {
+        if(!controls.isLocked) return;
+        if(e.button === 0) {
+            isPunching = true;
+            punchTimer = 0;
+            // Hier könnte die Logik zum Block-Abbauen stehen
+        }
+    });
+
+    const keys = {};
+    window.addEventListener('keydown', (e) => keys[e.code] = true);
+    window.addEventListener('keyup', (e) => keys[e.code] = false);
+
+    // --- ANIMATION LOOP ---
+    function animate() {
+        requestAnimationFrame(animate);
+        
+        if(controls.isLocked) {
+            const speed = 0.12;
+            if(keys['KeyW']) controls.moveForward(speed);
+            if(keys['KeyS']) controls.moveForward(-speed);
+            if(keys['KeyA']) controls.moveRight(-speed);
+            if(keys['KeyD']) controls.moveRight(speed);
+
+            // Hand Animation (Punch)
+            if(isPunching) {
+                punchTimer += 0.15;
+                hand.position.z = -0.6 - Math.sin(punchTimer) * 0.3;
+                hand.rotation.x = -Math.sin(punchTimer) * 0.5;
+                if(punchTimer >= Math.PI) {
+                    isPunching = false;
+                    hand.position.z = -0.6;
+                    hand.rotation.x = 0;
+                }
+            }
+
+            // View Bobbing (Laufbewegung der Hand)
+            if(keys['KeyW'] || keys['KeyS'] || keys['KeyA'] || keys['KeyD']) {
+                const t = Date.now() * 0.01;
+                handGroup.position.y = Math.sin(t) * 0.02;
+                handGroup.position.x = Math.cos(t * 0.5) * 0.01;
+            }
+        }
+
+        renderer.render(scene, camera);
+    }
+    animate();
+    camera.position.set(0, 2, 5);
+</script>
+</body>
+</html>
